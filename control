@@ -1,0 +1,9 @@
+Package: com.gauge.rroimgui
+Name: RRO ImGui
+Version: 1.0
+Architecture: iphoneos-arm
+Description: ImGui mod menu for RRO
+Maintainer: gauge
+Author: gauge
+Section: Tweaks
+Depends: mobilesubstrate, firmware (>= 15.0)
