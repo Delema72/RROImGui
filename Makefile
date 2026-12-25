@@ -23,7 +23,7 @@ RROImGui_CFLAGS = -O2 \
     -Isrc/imgui/backends
 
 RROImGui_OBJCFLAGS = -fobjc-arc
-RROImGui_CCFLAGS = -std=c++17 -Wno-error=nontrivial-memcall
+RROImGui_CCFLAGS = -std=c++17 -include $(THEOS_PROJECT_DIR)/src/clang_compat.h
 
 RROImGui_FRAMEWORKS = UIKit Metal MetalKit QuartzCore Foundation
 
