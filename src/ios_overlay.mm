@@ -189,7 +189,9 @@ static void drawMenu();
         // No game-memory work occurs during overlay startup or while all controls are off.
         if (g_runtime_ready) {
             rro::CheatState& s = rro::state();
-            bool active = s.speed_enabled || s.brake_enabled || s.steer_enabled || s.throttle_enabled || s.no_handbrake || s.free_purchase || s.pump.enabled;
+            // Unverified tuning stays simulation-only until its runtime layout is validated.
+            s.pump.enabled = false;
+            bool active = s.speed_enabled || s.brake_enabled || s.steer_enabled || s.throttle_enabled || s.no_handbrake || s.free_purchase;
             static bool previouslyActive = false;
             if (active || previouslyActive) rro::tick();
             previouslyActive = active;
@@ -275,10 +277,9 @@ static void drawMenu() {
             ImGui::EndTabItem();
         }
         if (ImGui::BeginTabItem("TUNE")) {
-            ImGui::TextWrapped("Experimental tuning. Build-specific values are not yet verified on this device.");
-            ImGui::BeginDisabled(!g_runtime_ready);
-            ImGui::Checkbox("Enable tuning", &s.pump.enabled);
-            ImGui::BeginDisabled(!s.pump.enabled);
+            ImGui::TextColored(pending, "SIMULATION ONLY");
+            ImGui::TextWrapped("Tuning preview. No game-memory writes. Runtime layout is unverified.");
+            s.pump.enabled = false;
             ImGui::Checkbox("Link levels", &s.pump.combine_levels);
             ImGui::SetNextItemWidth(-FLT_MIN);
             ImGui::SliderInt(s.pump.combine_levels ? "##Combined" : "##Engine", &s.pump.level_engine, 1, 100, s.pump.combine_levels ? "Level %d" : "Engine %d");
@@ -288,8 +289,19 @@ static void drawMenu() {
                 ImGui::SetNextItemWidth(-FLT_MIN);
                 ImGui::SliderInt("##Handle", &s.pump.level_handle, 1, 100, "Handling %d");
             }
-            ImGui::EndDisabled();
-            ImGui::EndDisabled();
+
+            // Preview the supplied formulas on synthetic values, not live game objects.
+            const int eng = std::clamp(s.pump.level_engine, 1, 100);
+            const int brk = std::clamp(s.pump.combine_levels ? eng : s.pump.level_brake, 1, 100);
+            const int hdl = std::clamp(s.pump.combine_levels ? eng : s.pump.level_handle, 1, 100);
+            const float power = eng <= 20 ? 1.0f + eng * 0.01f : 1.20f + (eng - 20) / 80.0f * 5.00f;
+            const float brake = brk <= 20 ? 1.0f + brk * 0.01f : 1.20f + (brk - 20) / 80.0f * 4.05f;
+            const float grip = hdl <= 20 ? 1.0f + hdl * 0.01f : 1.20f + (hdl - 20) / 80.0f * 1.60f;
+            ImGui::Separator();
+            ImGui::Text("Model power: %.2fx", power);
+            ImGui::Text("Model braking: %.2fx", brake);
+            ImGui::Text("Model lateral grip: %.2fx", grip);
+            ImGui::TextDisabled("Values are simulated, not measured.");
             ImGui::EndTabItem();
         }
         if (ImGui::BeginTabItem("LOG")) {
