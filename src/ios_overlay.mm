@@ -189,7 +189,7 @@ static void drawMenu();
         // No game-memory work occurs during overlay startup or while all controls are off.
         if (g_runtime_ready) {
             rro::CheatState& s = rro::state();
-            bool active = s.speed_enabled || s.brake_enabled || s.steer_enabled || s.throttle_enabled || s.no_handbrake || s.free_purchase || s.all_cars_owned || s.pump.enabled;
+            bool active = s.speed_enabled || s.brake_enabled || s.steer_enabled || s.throttle_enabled || s.no_handbrake || s.free_purchase || s.pump.enabled;
             static bool previouslyActive = false;
             if (active || previouslyActive) rro::tick();
             previouslyActive = active;
@@ -266,7 +266,11 @@ static void drawMenu() {
             ImGui::TextDisabled("Experimental controls");
             ImGui::BeginDisabled(!g_runtime_ready);
             ImGui::Checkbox("Free purchase", &s.free_purchase);
+            s.all_cars_owned = false;
+            ImGui::BeginDisabled();
             ImGui::Checkbox("All cars owned", &s.all_cars_owned);
+            ImGui::EndDisabled();
+            ImGui::TextWrapped("Temporarily unavailable: unverified layout.");
             ImGui::EndDisabled();
             ImGui::EndTabItem();
         }
