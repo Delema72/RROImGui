@@ -1,0 +1,50 @@
+name: build
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Theos + deps
+        run: |
+          brew install dpkg ldid xz
+          export THEOS=$HOME/theos
+          git clone --recursive --depth 1 https://github.com/theos/theos.git $THEOS
+          echo "THEOS=$THEOS" >> $GITHUB_ENV
+          echo "$THEOS/bin" >> $GITHUB_PATH
+
+      - name: Install iOS SDK 16.5
+        run: |
+          curl -LO https://github.com/theos/sdks/releases/download/v16.5/iPhoneOS16.5.sdk.tar.xz
+          tar -xf iPhoneOS16.5.sdk.tar.xz -C $THEOS/sdks
+          rm iPhoneOS16.5.sdk.tar.xz
+
+      - name: Fetch ImGui
+        run: bash scripts/fetch_imgui.sh
+
+      - name: Build
+        run: make package FINALPACKAGE=1
+
+      - name: Collect artifacts
+        run: |
+          mkdir -p out
+          find packages -name '*.deb' -exec cp {} out/ \;
+          find .theos/obj -name '*.dylib' -exec cp {} out/ \;
+          ls -la out/
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: RROImGui
+          path: out/*
+
+      - if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: out/*
