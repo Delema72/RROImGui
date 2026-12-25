@@ -81,8 +81,6 @@ static int g_off_b_hbrk   = -1;
 static int g_off_b_rb     = -1;
 
 // UILabel
-static int g_off_ul_mtext = -1;
-static int g_off_ul_mchanged = -1;
 
 static void* g_s_zero = nullptr;
 static void* g_belaz_inst = nullptr;
