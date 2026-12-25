@@ -19,7 +19,7 @@ static void** (*p_get_assemblies)(void*, size_t*);
 static void* (*p_asm_get_image)(void*);
 static const char* (*p_image_get_name)(void*);
 static const char* (*p_class_get_name)(void*);
-static void* (*p_image_class_count)(void*);
+static size_t (*p_image_class_count)(void*);
 static void* (*p_image_class_at)(void*, size_t);
 static void* (*p_class_get_fields)(void*, void**);
 static const char* (*p_field_get_name)(void*);
@@ -38,7 +38,11 @@ static void* g_image  = nullptr;
 static char g_assembly_name[128] = {0};
 
 int il2cpp_boot(const char* assembly_name) {
+    if (!assembly_name || !*assembly_name) return -1;
+    g_domain = nullptr;
+    g_image = nullptr;
     strncpy(g_assembly_name, assembly_name, sizeof(g_assembly_name)-1);
+    g_assembly_name[sizeof(g_assembly_name)-1] = 0;
 
     void* h = RTLD_DEFAULT;
     p_domain_get = reinterpret_cast<decltype(p_domain_get)>(dlsym(h, "il2cpp_domain_get"));
@@ -68,6 +72,7 @@ int il2cpp_boot(const char* assembly_name) {
     p_type_get_object = reinterpret_cast<decltype(p_type_get_object)>(dlsym(h, "il2cpp_type_get_object"));
     p_object_unbox    = reinterpret_cast<decltype(p_object_unbox)>(dlsym(h, "il2cpp_object_unbox"));
 
+    if (!p_thread_attach || !p_get_assemblies || !p_asm_get_image || !p_image_get_name || !p_class_get_name || !p_image_class_count || !p_image_class_at || !p_class_get_fields || !p_field_get_name || !p_field_get_offset || !p_class_get_field || !p_field_static_get || !p_string_new || !p_class_get_method || !p_runtime_invoke || !p_class_get_type || !p_type_get_object) return -5;
     g_domain = p_domain_get();
     if (!g_domain) return -2;
     if (p_thread_attach) p_thread_attach(g_domain);
@@ -85,8 +90,9 @@ int il2cpp_boot(const char* assembly_name) {
 }
 
 void* find_class_raw(const char* name) {
-    if (!g_image || !p_image_class_count || !p_image_class_at) return nullptr;
-    size_t cc = (size_t)p_image_class_count(g_image);
+    if (!name || !g_image || !p_image_class_count || !p_image_class_at || !p_class_get_name) return nullptr;
+    size_t cc = p_image_class_count(g_image);
+    if (cc > 1000000) return nullptr;
     for (size_t i = 0; i < cc; i++) {
         void* k = p_image_class_at(g_image, i);
         if (!k) continue;
@@ -97,7 +103,7 @@ void* find_class_raw(const char* name) {
 }
 
 int find_field_offset(void* klass, const char* name) {
-    if (!klass || !p_class_get_fields) return -1;
+    if (!klass || !name || !p_class_get_fields || !p_field_get_name || !p_field_get_offset) return -1;
     void* it = nullptr; void* f;
     while ((f = p_class_get_fields(klass, &it))) {
         const char* nm = p_field_get_name(f);
@@ -107,6 +113,7 @@ int find_field_offset(void* klass, const char* name) {
 }
 
 int find_static_field_offset(void* klass, const char* name) {
+    if (!klass || !name || !p_class_get_field || !p_field_get_offset) return -1;
     void* f = p_class_get_field(klass, name);
     if (!f) return -1;
     return (int)p_field_get_offset(f);
@@ -154,7 +161,7 @@ void* get_component(void* game_object, void* component_klass) {
 }
 
 void* find_object_of_type(void* klass) {
-    if (!klass || !p_class_get_type || !p_type_get_object) return nullptr;
+    if (!klass || !p_class_get_type || !p_type_get_object || !p_class_get_method || !p_runtime_invoke) return nullptr;
     void* obj_klass = find_class_raw("Object");
     if (!obj_klass) return nullptr;
     void* t = p_class_get_type(klass);
