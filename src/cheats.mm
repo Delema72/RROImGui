@@ -120,29 +120,6 @@ static inline void obscured_set_zero(void* base, int off) {
     p[2] = 0;         // fake
     *(uint8_t*)&p[3] = 1;
 }
-static inline void obscuredbool_true(uint8_t* p) {
-    if (p[0] == 0) p[0] = 0x5A;
-    p[1] = (uint8_t)(1 ^ p[0]);
-    p[2] = 1;
-    p[3] = 1;
-}
-
-// --- array helpers (Il2CppArray layout) ---
-static inline int arr_len(void* arr) {
-    if (!arr) return 0;
-    int32_t l18 = *(int32_t*)((uint8_t*)arr + 0x18);
-    if (l18 > 0 && l18 < 512) return l18;
-    int32_t l10 = *(int32_t*)((uint8_t*)arr + 0x10);
-    if (l10 > 0 && l10 < 512) return l10;
-    return 0;
-}
-static inline void** arr_data(void* arr) {
-    if (!arr) return nullptr;
-    int32_t l18 = *(int32_t*)((uint8_t*)arr + 0x18);
-    if (l18 > 0 && l18 < 512) return (void**)((uint8_t*)arr + 0x20);
-    return (void**)((uint8_t*)arr + 0x18);
-}
-
 // --- init ---
 bool init() {
     int rc = il2cpp_boot("Assembly-CSharp.dll");
@@ -191,25 +168,16 @@ bool init() {
 
 // --- tick helpers ---
 static void push_car_select() {
-    if (!g_car_select_class) return;
+    // Ownership write path is disabled: its array layout is unverified.
+    if (g_state.all_cars_owned) {
+        g_state.all_cars_owned = false;
+        logf("All cars owned disabled: unverified array layout.\n");
+    }
+    if (!g_state.free_purchase || !g_car_select_class) return;
     void* inst = get_static_instance(g_car_select_class, "instance");
     if (!inst) return;
-
-    if (g_state.free_purchase) {
-        if (g_off_cena > 0) obscured_set_zero(inst, g_off_cena);
-        if (g_off_gemprice > 0) obscured_set_zero(inst, g_off_gemprice);
-    }
-
-    if (g_state.all_cars_owned && g_off_car_obscured > 0) {
-        void* arr = *(void**)((uint8_t*)inst + g_off_car_obscured);
-        if (arr) {
-            int len = arr_len(arr);
-            uint8_t* data = (uint8_t*)arr_data(arr);
-            if (len > 0 && data) {
-                for (int i = 0; i < len; i++) obscuredbool_true(data + i * 4);
-            }
-        }
-    }
+    if (g_off_cena > 0) obscured_set_zero(inst, g_off_cena);
+    if (g_off_gemprice > 0) obscured_set_zero(inst, g_off_gemprice);
 }
 
 static void belaz_tick() {
