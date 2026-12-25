@@ -26,6 +26,5 @@ RROImGui_OBJCFLAGS = -fobjc-arc
 RROImGui_CCFLAGS = -std=c++17 -Wno-error=nontrivial-memcall
 
 RROImGui_FRAMEWORKS = UIKit Metal MetalKit QuartzCore Foundation
-RROImGui_LIBRARIES = substrate
 
 include $(THEOS_MAKE_PATH)/tweak.mk
