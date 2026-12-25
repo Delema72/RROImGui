@@ -1,0 +1,35 @@
+workflows:
+  rroimgui:
+    name: RROImGui - Theos
+    instance_type: mac_mini_m2
+    max_build_duration: 20
+    environment:
+      xcode: latest
+    scripts:
+      - name: Install dependencies and build
+        script: |
+          set -euo pipefail
+          for dep in dpkg ldid xz; do
+            if ! brew list --versions "$dep" >/dev/null 2>&1; then
+              brew install "$dep"
+            fi
+          done
+          export THEOS="$HOME/theos"
+          export PATH="$THEOS/bin:$PATH"
+          git clone --recursive --depth 1 https://github.com/theos/theos.git "$THEOS"
+          mkdir -p "$THEOS/sdks"
+          curl --fail --location --retry 2 -o "$THEOS/sdks/iPhoneOS16.5.sdk.tar.xz" \
+            https://github.com/theos/sdks/releases/latest/download/iPhoneOS16.5.sdk.tar.xz
+          tar -xf "$THEOS/sdks/iPhoneOS16.5.sdk.tar.xz" -C "$THEOS/sdks"
+          rm "$THEOS/sdks/iPhoneOS16.5.sdk.tar.xz"
+          bash scripts/fetch_imgui.sh
+          make package FINALPACKAGE=1
+          mkdir -p out
+          find packages -name '*.deb' -exec cp {} out/ \;
+          find .theos/obj -name '*.dylib' -exec cp {} out/ \;
+          ls -la out
+          test -n "$(find out -name '*.dylib' -print -quit)"
+          test -n "$(find out -name '*.deb' -print -quit)"
+    artifacts:
+      - out/*.dylib
+      - out/*.deb
