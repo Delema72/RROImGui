@@ -19,7 +19,7 @@ struct CheatState {
     float velocity_boost  = 1.0f;
     float auto_throttle   = 0.0f;
     bool  no_handbrake    = false;
-    bool  free_purchase   = true;
+    bool  free_purchase   = false;
     bool  all_cars_owned  = false;
     // из Android-файла
     PumpOptions pump;
