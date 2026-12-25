@@ -41,7 +41,9 @@ int il2cpp_boot(const char* assembly_name) {
     strncpy(g_assembly_name, assembly_name, sizeof(g_assembly_name)-1);
 
     void* h = RTLD_DEFAULT;
-    p_domain_get = dlsym(h, "il2cpp_domain_get");
+    p_domain_get = reinterpret_cast<decltype(p_domain_get)>(
+    dlsym(h, "il2cpp_domain_get")
+);
     if (!p_domain_get) {
         void* uh = dlopen("@executable_path/Frameworks/UnityFramework.framework/UnityFramework",
                           RTLD_NOW | RTLD_GLOBAL);
