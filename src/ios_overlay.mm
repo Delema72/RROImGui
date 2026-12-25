@@ -4,6 +4,7 @@
 #import <QuartzCore/CADisplayLink.h>
 #import <QuartzCore/CAMetalLayer.h>
 #include <algorithm>
+#include <cfloat>
 #import <UIKit/UIKit.h>
 
 #include "imgui.h"
@@ -25,6 +26,8 @@ static bool g_menu_open = true;
 static bool g_runtime_ready = false;
 static bool g_runtime_attempted = false;
 static CGRect g_menu_rect = CGRectNull;
+static __weak UITouch* g_primaryTouch = nil;
+static ImVec2 g_last_display(0, 0);
 static void drawMenu();
 
 @interface RROImGuiPassthroughWindow : UIWindow
@@ -51,10 +54,14 @@ static void drawMenu();
     self.view.backgroundColor = [UIColor clearColor];
     self.view.opaque = NO;
     self.menuButton = [UIButton buttonWithType:UIButtonTypeSystem];
-    [self.menuButton setTitle:@"RRO" forState:UIControlStateNormal];
+    [self.menuButton setTitle:@"HIDE" forState:UIControlStateNormal];
     [self.menuButton setTitleColor:UIColor.whiteColor forState:UIControlStateNormal];
-    self.menuButton.backgroundColor = [UIColor colorWithRed:0.18 green:0.15 blue:0.35 alpha:0.9];
-    self.menuButton.layer.cornerRadius = 10;
+    self.menuButton.backgroundColor = [UIColor colorWithRed:0.11 green:0.08 blue:0.20 alpha:0.95];
+    self.menuButton.titleLabel.font = [UIFont monospacedSystemFontOfSize:15 weight:UIFontWeightSemibold];
+    self.menuButton.layer.cornerRadius = 14;
+    self.menuButton.layer.borderWidth = 1;
+    self.menuButton.layer.borderColor = [UIColor colorWithRed:0.68 green:0.47 blue:1.0 alpha:0.9].CGColor;
+    self.menuButton.accessibilityLabel = @"RRO overlay menu";
     [self.menuButton addTarget:self action:@selector(toggleMenu) forControlEvents:UIControlEventTouchUpInside];
     [self.view addSubview:self.menuButton];
     self.device = MTLCreateSystemDefaultDevice();
@@ -77,17 +84,50 @@ static void drawMenu();
     rro::state().free_purchase = false;
     ImGuiIO& io = ImGui::GetIO();
     io.IniFilename = nullptr;
-    io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard;
+    io.FontGlobalScale = 1.12f;
+    io.ConfigFlags &= ~ImGuiConfigFlags_NavEnableKeyboard;
     io.DisplaySize = ImVec2(size.width, size.height);
     io.DisplayFramebufferScale = ImVec2(scale, scale);
 
     ImGui::StyleColorsDark();
     ImGuiStyle& style = ImGui::GetStyle();
-    style.WindowRounding = 10.0f;
-    style.FrameRounding = 6.0f;
-    style.Colors[ImGuiCol_WindowBg] = ImVec4(0.05f, 0.06f, 0.08f, 0.92f);
-    style.Colors[ImGuiCol_TitleBg]  = ImVec4(0.02f, 0.02f, 0.03f, 1.00f);
-    style.Colors[ImGuiCol_TitleBgActive] = ImVec4(0.00f, 0.35f, 0.55f, 1.00f);
+    style.WindowRounding = 15.0f;
+    style.ChildRounding = 10.0f;
+    style.FrameRounding = 9.0f;
+    style.TabRounding = 8.0f;
+    style.GrabRounding = 6.0f;
+    style.ScrollbarRounding = 8.0f;
+    style.ScrollbarSize = 17.0f;
+    style.GrabMinSize = 20.0f;
+    style.WindowBorderSize = 1.0f;
+    style.FrameBorderSize = 0.0f;
+    style.WindowPadding = ImVec2(13, 12);
+    style.FramePadding = ImVec2(10, 7);
+    style.ItemSpacing = ImVec2(10, 9);
+    style.TouchExtraPadding = ImVec2(2, 2);
+    style.Colors[ImGuiCol_Text] = ImVec4(0.94f, 0.94f, 0.99f, 1);
+    style.Colors[ImGuiCol_TextDisabled] = ImVec4(0.53f, 0.55f, 0.64f, 1);
+    style.Colors[ImGuiCol_WindowBg] = ImVec4(0.055f, 0.058f, 0.09f, 0.98f);
+    style.Colors[ImGuiCol_ChildBg] = ImVec4(0.085f, 0.088f, 0.13f, 1);
+    style.Colors[ImGuiCol_Border] = ImVec4(0.32f, 0.25f, 0.5f, 0.7f);
+    style.Colors[ImGuiCol_TitleBg] = ImVec4(0.10f, 0.07f, 0.18f, 1);
+    style.Colors[ImGuiCol_TitleBgActive] = ImVec4(0.16f, 0.10f, 0.28f, 1);
+    style.Colors[ImGuiCol_FrameBg] = ImVec4(0.14f, 0.13f, 0.20f, 1);
+    style.Colors[ImGuiCol_FrameBgHovered] = ImVec4(0.25f, 0.19f, 0.40f, 1);
+    style.Colors[ImGuiCol_FrameBgActive] = ImVec4(0.34f, 0.24f, 0.56f, 1);
+    style.Colors[ImGuiCol_CheckMark] = ImVec4(0.72f, 0.55f, 1.0f, 1);
+    style.Colors[ImGuiCol_SliderGrab] = ImVec4(0.64f, 0.41f, 0.98f, 1);
+    style.Colors[ImGuiCol_SliderGrabActive] = ImVec4(0.84f, 0.70f, 1.0f, 1);
+    style.Colors[ImGuiCol_Button] = ImVec4(0.27f, 0.18f, 0.46f, 1);
+    style.Colors[ImGuiCol_ButtonHovered] = ImVec4(0.38f, 0.25f, 0.66f, 1);
+    style.Colors[ImGuiCol_ButtonActive] = ImVec4(0.48f, 0.32f, 0.82f, 1);
+    style.Colors[ImGuiCol_Header] = ImVec4(0.23f, 0.16f, 0.38f, 1);
+    style.Colors[ImGuiCol_HeaderHovered] = ImVec4(0.35f, 0.24f, 0.59f, 1);
+    style.Colors[ImGuiCol_HeaderActive] = ImVec4(0.44f, 0.30f, 0.72f, 1);
+    style.Colors[ImGuiCol_Tab] = ImVec4(0.12f, 0.11f, 0.20f, 1);
+    style.Colors[ImGuiCol_TabHovered] = ImVec4(0.35f, 0.23f, 0.60f, 1);
+    style.Colors[ImGuiCol_TabActive] = ImVec4(0.30f, 0.18f, 0.50f, 1);
+    style.Colors[ImGuiCol_Separator] = ImVec4(0.30f, 0.25f, 0.42f, 0.7f);
 
     if (!ImGui_ImplMetal_Init(self.device)) {
         ImGui::DestroyContext(g_context); g_context = nullptr;
@@ -102,7 +142,7 @@ static void drawMenu();
     [super viewDidLayoutSubviews];
     CGRect bounds = self.view.bounds;
     UIEdgeInsets safe = self.view.safeAreaInsets;
-    self.menuButton.frame = CGRectMake(MAX(safe.left + 12, CGRectGetWidth(bounds) - safe.right - 78), safe.top + 10, 64, 36);
+    self.menuButton.frame = CGRectMake(MAX(safe.left + 12, CGRectGetWidth(bounds) - safe.right - 78), safe.top + 48, 64, 40);
     _layer.frame = bounds;
     CGFloat scale = self.view.window.screen.scale ?: UIScreen.mainScreen.scale;
     _layer.contentsScale = scale;
@@ -111,6 +151,8 @@ static void drawMenu();
 
 - (void)toggleMenu {
     g_menu_open = !g_menu_open;
+    g_primaryTouch = nil;
+    [self.menuButton setTitle:g_menu_open ? @"HIDE" : @"RRO" forState:UIControlStateNormal];
     if (!g_menu_open) { g_menu_rect = CGRectNull; }
     if (g_context) { ImGui::SetCurrentContext(g_context); ImGui::GetIO().AddMouseButtonEvent(0, false); }
 }
@@ -154,6 +196,8 @@ static void drawMenu();
         }
         if (g_menu_open) drawMenu();
         else g_menu_rect = CGRectNull;
+        NSString* title = g_menu_open ? @"HIDE" : @"RRO";
+        if (![self.menuButton.currentTitle isEqualToString:title]) [self.menuButton setTitle:title forState:UIControlStateNormal];
 
         ImGui::Render();
         ImGui_ImplMetal_RenderDrawData(ImGui::GetDrawData(), cmd, enc);
@@ -163,96 +207,150 @@ static void drawMenu();
     }
 }
 
+static void featureSlider(const char* label, bool* enabled, const char* slider, float* value, float low, float high, const char* format) {
+    ImGui::Checkbox(label, enabled);
+    ImGui::SameLine();
+    ImGui::TextDisabled(*enabled ? "ON" : "OFF");
+    ImGui::BeginDisabled(!*enabled);
+    ImGui::SetNextItemWidth(-FLT_MIN);
+    ImGui::SliderFloat(slider, value, low, high, format);
+    ImGui::EndDisabled();
+}
+
 static void drawMenu() {
-    ImGui::SetNextWindowPos(ImVec2(20, 60), ImGuiCond_FirstUseEver);
     const ImVec2 display = ImGui::GetIO().DisplaySize;
-    ImGui::SetNextWindowSize(ImVec2(std::min(340.0f, display.x - 40.0f), std::min(480.0f, display.y - 80.0f)), ImGuiCond_FirstUseEver);
-    ImGui::SetNextWindowSizeConstraints(ImVec2(160, 100), ImVec2(std::max(160.0f, display.x - 20.0f), std::max(100.0f, display.y - 20.0f)));
-    bool contents = ImGui::Begin("RRO ImGui", &g_menu_open);
+    if (display.x < 140 || display.y < 120) { g_menu_rect = CGRectNull; return; }
+    const float width = std::min(400.0f, display.x - 24.0f);
+    const float height = std::min(535.0f, display.y - 36.0f);
+    const bool screenChanged = display.x != g_last_display.x || display.y != g_last_display.y;
+    if (screenChanged) {
+        ImGui::SetNextWindowPos(ImVec2(12, 12), ImGuiCond_Always);
+        ImGui::SetNextWindowSize(ImVec2(width, height), ImGuiCond_Always);
+        g_last_display = display;
+    } else {
+        ImGui::SetNextWindowPos(ImVec2(12, 12), ImGuiCond_FirstUseEver);
+        ImGui::SetNextWindowSize(ImVec2(width, height), ImGuiCond_FirstUseEver);
+    }
+    ImGui::SetNextWindowSizeConstraints(ImVec2(std::min(250.0f, width), std::min(180.0f, height)), ImVec2(width, height));
+    const bool contents = ImGui::Begin("RRO / CONTROL CENTER###RRO", &g_menu_open, ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoSavedSettings);
     ImVec2 pos = ImGui::GetWindowPos(), size = ImGui::GetWindowSize();
     g_menu_rect = g_menu_open ? CGRectMake(pos.x, pos.y, size.x, size.y) : CGRectNull;
     if (!contents) { ImGui::End(); return; }
-    ImGui::TextUnformatted(g_runtime_ready ? "IL2CPP: connected (features unverified)" : (g_runtime_attempted ? "IL2CPP: unavailable" : "IL2CPP: not initialized"));
-    if (!g_runtime_ready && ImGui::Button("Initialize runtime")) { g_runtime_attempted = true; g_runtime_ready = rro::init(); }
-    ImGui::BeginDisabled(!g_runtime_ready);
 
     rro::CheatState& s = rro::state();
-
-    if (ImGui::CollapsingHeader("Physics", ImGuiTreeNodeFlags_DefaultOpen)) {
-        ImGui::Checkbox("Speed", &s.speed_enabled);
-        ImGui::SliderFloat("Speed x##sp", &s.speed_mult, 1.0f, 10.0f, "%.1f");
-        ImGui::Checkbox("Brake", &s.brake_enabled);
-        ImGui::SliderFloat("Brake x##br", &s.brake_mult, 1.0f, 10.0f, "%.1f");
-        ImGui::Checkbox("Steer damp", &s.steer_enabled);
-        ImGui::SliderFloat("Steer##st", &s.steer_damp, 0.1f, 1.0f, "%.2f");
-        ImGui::Checkbox("Auto throttle", &s.throttle_enabled);
-        ImGui::SliderFloat("Throttle##th", &s.auto_throttle, 0.0f, 1.0f, "%.2f");
-        ImGui::Checkbox("No handbrake", &s.no_handbrake);
-    }
-
-    if (ImGui::CollapsingHeader("Shop", ImGuiTreeNodeFlags_DefaultOpen)) {
-        ImGui::Checkbox("Free purchase", &s.free_purchase);
-        ImGui::Checkbox("All cars owned", &s.all_cars_owned);
-    }
-
-    if (ImGui::CollapsingHeader("Pump unlock", ImGuiTreeNodeFlags_DefaultOpen)) {
-        ImGui::Checkbox("Enable", &s.pump.enabled);
-        ImGui::Checkbox("Combine levels", &s.pump.combine_levels);
-        if (s.pump.combine_levels) {
-            ImGui::SliderInt("Level##combo", &s.pump.level_engine, 1, 100);
-        } else {
-            ImGui::SliderInt("Engine", &s.pump.level_engine, 1, 100);
-            ImGui::SliderInt("Brake",  &s.pump.level_brake,  1, 100);
-            ImGui::SliderInt("Handle", &s.pump.level_handle, 1, 100);
+    const ImVec4 connected(0.42f, 0.90f, 0.66f, 1);
+    const ImVec4 pending(0.96f, 0.72f, 0.39f, 1);
+    ImGui::TextColored(g_runtime_ready ? connected : pending, "%s", g_runtime_ready ? "CONNECTED" : (g_runtime_attempted ? "NOT AVAILABLE" : "OFFLINE"));
+    ImGui::SameLine();
+    ImGui::TextDisabled("IL2CPP");
+    if (!g_runtime_ready) {
+        if (ImGui::Button(g_runtime_attempted ? "Retry connection" : "Initialize runtime", ImVec2(-1, 0))) {
+            g_runtime_attempted = true;
+            g_runtime_ready = rro::init();
         }
     }
+    ImGui::Separator();
 
-    ImGui::EndDisabled();
-
-    if (ImGui::CollapsingHeader("Log")) {
-        ImGui::BeginChild("log", ImVec2(0, 160), true);
-        const char* l = rro::last_log();
-        ImGui::TextUnformatted(l);
-        ImGui::SetScrollHereY(1.0f);
-        ImGui::EndChild();
-        if (ImGui::Button("Copy log")) {
-            [UIPasteboard generalPasteboard].string = [NSString stringWithUTF8String:l];
+    if (ImGui::BeginTabBar("RROControls", ImGuiTabBarFlags_FittingPolicyScroll)) {
+        if (ImGui::BeginTabItem("DRIVE")) {
+            ImGui::BeginDisabled(!g_runtime_ready);
+            featureSlider("Speed", &s.speed_enabled, "##speed", &s.speed_mult, 1.0f, 10.0f, "%.1f x");
+            featureSlider("Brake", &s.brake_enabled, "##brake", &s.brake_mult, 1.0f, 10.0f, "%.1f x");
+            featureSlider("Steering", &s.steer_enabled, "##steer", &s.steer_damp, 0.1f, 1.0f, "%.2f");
+            featureSlider("Auto throttle", &s.throttle_enabled, "##throttle", &s.auto_throttle, 0.0f, 1.0f, "%.2f");
+            ImGui::Checkbox("No handbrake", &s.no_handbrake);
+            ImGui::EndDisabled();
+            ImGui::EndTabItem();
         }
+        if (ImGui::BeginTabItem("GARAGE")) {
+            ImGui::TextDisabled("Experimental controls");
+            ImGui::BeginDisabled(!g_runtime_ready);
+            ImGui::Checkbox("Free purchase", &s.free_purchase);
+            ImGui::Checkbox("All cars owned", &s.all_cars_owned);
+            ImGui::EndDisabled();
+            ImGui::EndTabItem();
+        }
+        if (ImGui::BeginTabItem("TUNE")) {
+            ImGui::TextWrapped("Experimental tuning. Build-specific values are not yet verified on this device.");
+            ImGui::BeginDisabled(!g_runtime_ready);
+            ImGui::Checkbox("Enable tuning", &s.pump.enabled);
+            ImGui::BeginDisabled(!s.pump.enabled);
+            ImGui::Checkbox("Link levels", &s.pump.combine_levels);
+            ImGui::SetNextItemWidth(-FLT_MIN);
+            ImGui::SliderInt(s.pump.combine_levels ? "##Combined" : "##Engine", &s.pump.level_engine, 1, 100, s.pump.combine_levels ? "Level %d" : "Engine %d");
+            if (!s.pump.combine_levels) {
+                ImGui::SetNextItemWidth(-FLT_MIN);
+                ImGui::SliderInt("##Brake", &s.pump.level_brake, 1, 100, "Brake %d");
+                ImGui::SetNextItemWidth(-FLT_MIN);
+                ImGui::SliderInt("##Handle", &s.pump.level_handle, 1, 100, "Handling %d");
+            }
+            ImGui::EndDisabled();
+            ImGui::EndDisabled();
+            ImGui::EndTabItem();
+        }
+        if (ImGui::BeginTabItem("LOG")) {
+            ImGui::Text("Overlay %.0f fps | %.0f x %.0f pt", ImGui::GetIO().Framerate, display.x, display.y);
+            ImGui::TextDisabled("Class and field discovery / runtime log");
+            const char* l = rro::last_log();
+            if (ImGui::Button("Copy log", ImVec2(100, 0))) {
+                NSString* value = l ? [NSString stringWithUTF8String:l] : nil;
+                if (value) UIPasteboard.generalPasteboard.string = value;
+            }
+            ImGui::SameLine();
+            if (ImGui::Button("Reset controls", ImVec2(-1, 0))) {
+                s = rro::CheatState{};
+                s.free_purchase = false;
+            }
+            if (ImGui::BeginChild("log", ImVec2(0, 0), true)) {
+                const bool atBottom = ImGui::GetScrollY() >= ImGui::GetScrollMaxY() - 3.0f;
+                ImGui::TextUnformatted((l && *l) ? l : "No messages yet.");
+                if (atBottom) ImGui::SetScrollHereY(1.0f);
+            }
+            ImGui::EndChild();
+            ImGui::EndTabItem();
+        }
+        ImGui::EndTabBar();
     }
-
     ImGui::End();
 }
 
-// --- touch forwarding ---
+// Track one direct touch; never convert a second finger into a new mouse-down.
 - (void)touchesBegan:(NSSet<UITouch*>*)touches withEvent:(UIEvent*)event {
-    if (!g_context) return;
+    if (!g_context || !g_menu_open || g_primaryTouch) return;
+    UITouch* touch = [touches anyObject];
+    if (!touch) return;
+    g_primaryTouch = touch;
     ImGui::SetCurrentContext(g_context);
-    UITouch* t = [touches anyObject];
-    CGPoint p = [t locationInView:self.view];
     ImGuiIO& io = ImGui::GetIO();
+    CGPoint p = [touch locationInView:self.view];
+    io.AddMouseSourceEvent(ImGuiMouseSource_TouchScreen);
     io.AddMousePosEvent(p.x, p.y);
     io.AddMouseButtonEvent(0, true);
 }
 - (void)touchesMoved:(NSSet<UITouch*>*)touches withEvent:(UIEvent*)event {
-    if (!g_context) return;
+    UITouch* primary = g_primaryTouch;
+    if (!g_context || !primary || ![touches containsObject:primary]) return;
     ImGui::SetCurrentContext(g_context);
-    UITouch* t = [touches anyObject];
-    CGPoint p = [t locationInView:self.view];
+    CGPoint p = [primary locationInView:self.view];
+    ImGui::GetIO().AddMouseSourceEvent(ImGuiMouseSource_TouchScreen);
     ImGui::GetIO().AddMousePosEvent(p.x, p.y);
 }
 - (void)touchesEnded:(NSSet<UITouch*>*)touches withEvent:(UIEvent*)event {
-    if (!g_context) return;
+    UITouch* primary = g_primaryTouch;
+    if (!g_context || !primary || ![touches containsObject:primary]) return;
     ImGui::SetCurrentContext(g_context);
-    UITouch* t = [touches anyObject];
-    CGPoint p = [t locationInView:self.view];
     ImGuiIO& io = ImGui::GetIO();
+    CGPoint p = [primary locationInView:self.view];
+    io.AddMouseSourceEvent(ImGuiMouseSource_TouchScreen);
     io.AddMousePosEvent(p.x, p.y);
     io.AddMouseButtonEvent(0, false);
+    g_primaryTouch = nil;
 }
 - (void)touchesCancelled:(NSSet<UITouch*>*)touches withEvent:(UIEvent*)event {
     if (!g_context) return;
     ImGui::SetCurrentContext(g_context);
     ImGui::GetIO().AddMouseButtonEvent(0, false);
+    g_primaryTouch = nil;
 }
 
 @end
