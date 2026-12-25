@@ -20,12 +20,12 @@ jobs:
           echo "THEOS=$THEOS" >> $GITHUB_ENV
           echo "$THEOS/bin" >> $GITHUB_PATH
 
-      - name: Install iOS SDK 16.5
+      - name: Install iOS SDK
         run: |
-          curl -LO https://github.com/theos/sdks/releases/download/v16.5/iPhoneOS16.5.sdk.tar.xz
-          tar -xf iPhoneOS16.5.sdk.tar.xz -C $THEOS/sdks
-          rm iPhoneOS16.5.sdk.tar.xz
-
+          curl -L -o $THEOS/sdks/iPhoneOS16.5.sdk.tar.xz \
+            https://github.com/theos/sdks/releases/latest/download/iPhoneOS16.5.sdk.tar.xz
+          tar -xf $THEOS/sdks/iPhoneOS16.5.sdk.tar.xz -C $THEOS/sdks
+          rm $THEOS/sdks/iPhoneOS16.5.sdk.tar.xz
       - name: Fetch ImGui
         run: bash scripts/fetch_imgui.sh
 
