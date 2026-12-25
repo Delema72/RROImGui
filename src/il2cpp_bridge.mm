@@ -41,34 +41,32 @@ int il2cpp_boot(const char* assembly_name) {
     strncpy(g_assembly_name, assembly_name, sizeof(g_assembly_name)-1);
 
     void* h = RTLD_DEFAULT;
-    p_domain_get = reinterpret_cast<decltype(p_domain_get)>(
-    dlsym(h, "il2cpp_domain_get")
-);
+    p_domain_get = reinterpret_cast<decltype(p_domain_get)>(dlsym(h, "il2cpp_domain_get"));
     if (!p_domain_get) {
         void* uh = dlopen("@executable_path/Frameworks/UnityFramework.framework/UnityFramework",
                           RTLD_NOW | RTLD_GLOBAL);
-        if (uh) { h = uh; p_domain_get = dlsym(h, "il2cpp_domain_get"); }
+        if (uh) { h = uh; p_domain_get = reinterpret_cast<decltype(p_domain_get)>(dlsym(h, "il2cpp_domain_get")); }
     }
     if (!p_domain_get) return -1;
 
-    p_thread_attach   = dlsym(h, "il2cpp_thread_attach");
-    p_get_assemblies  = dlsym(h, "il2cpp_domain_get_assemblies");
-    p_asm_get_image   = dlsym(h, "il2cpp_assembly_get_image");
-    p_image_get_name  = dlsym(h, "il2cpp_image_get_name");
-    p_class_get_name  = dlsym(h, "il2cpp_class_get_name");
-    p_image_class_count = dlsym(h, "il2cpp_image_get_class_count");
-    p_image_class_at  = dlsym(h, "il2cpp_image_get_class");
-    p_class_get_fields = dlsym(h, "il2cpp_class_get_fields");
-    p_field_get_name  = dlsym(h, "il2cpp_field_get_name");
-    p_field_get_offset = dlsym(h, "il2cpp_field_get_offset");
-    p_class_get_field = dlsym(h, "il2cpp_class_get_field_from_name");
-    p_field_static_get = dlsym(h, "il2cpp_field_static_get_value");
-    p_string_new      = dlsym(h, "il2cpp_string_new");
-    p_class_get_method = dlsym(h, "il2cpp_class_get_method_from_name");
-    p_runtime_invoke  = dlsym(h, "il2cpp_runtime_invoke");
-    p_class_get_type  = dlsym(h, "il2cpp_class_get_type");
-    p_type_get_object = dlsym(h, "il2cpp_type_get_object");
-    p_object_unbox    = dlsym(h, "il2cpp_object_unbox");
+    p_thread_attach   = reinterpret_cast<decltype(p_thread_attach)>(dlsym(h, "il2cpp_thread_attach"));
+    p_get_assemblies  = reinterpret_cast<decltype(p_get_assemblies)>(dlsym(h, "il2cpp_domain_get_assemblies"));
+    p_asm_get_image   = reinterpret_cast<decltype(p_asm_get_image)>(dlsym(h, "il2cpp_assembly_get_image"));
+    p_image_get_name  = reinterpret_cast<decltype(p_image_get_name)>(dlsym(h, "il2cpp_image_get_name"));
+    p_class_get_name  = reinterpret_cast<decltype(p_class_get_name)>(dlsym(h, "il2cpp_class_get_name"));
+    p_image_class_count = reinterpret_cast<decltype(p_image_class_count)>(dlsym(h, "il2cpp_image_get_class_count"));
+    p_image_class_at  = reinterpret_cast<decltype(p_image_class_at)>(dlsym(h, "il2cpp_image_get_class"));
+    p_class_get_fields = reinterpret_cast<decltype(p_class_get_fields)>(dlsym(h, "il2cpp_class_get_fields"));
+    p_field_get_name  = reinterpret_cast<decltype(p_field_get_name)>(dlsym(h, "il2cpp_field_get_name"));
+    p_field_get_offset = reinterpret_cast<decltype(p_field_get_offset)>(dlsym(h, "il2cpp_field_get_offset"));
+    p_class_get_field = reinterpret_cast<decltype(p_class_get_field)>(dlsym(h, "il2cpp_class_get_field_from_name"));
+    p_field_static_get = reinterpret_cast<decltype(p_field_static_get)>(dlsym(h, "il2cpp_field_static_get_value"));
+    p_string_new      = reinterpret_cast<decltype(p_string_new)>(dlsym(h, "il2cpp_string_new"));
+    p_class_get_method = reinterpret_cast<decltype(p_class_get_method)>(dlsym(h, "il2cpp_class_get_method_from_name"));
+    p_runtime_invoke  = reinterpret_cast<decltype(p_runtime_invoke)>(dlsym(h, "il2cpp_runtime_invoke"));
+    p_class_get_type  = reinterpret_cast<decltype(p_class_get_type)>(dlsym(h, "il2cpp_class_get_type"));
+    p_type_get_object = reinterpret_cast<decltype(p_type_get_object)>(dlsym(h, "il2cpp_type_get_object"));
+    p_object_unbox    = reinterpret_cast<decltype(p_object_unbox)>(dlsym(h, "il2cpp_object_unbox"));
 
     g_domain = p_domain_get();
     if (!g_domain) return -2;
