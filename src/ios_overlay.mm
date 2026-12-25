@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <cfloat>
 #import <UIKit/UIKit.h>
+#import <CommonCrypto/CommonDigest.h>
 
 #include "imgui.h"
 #include "imgui_impl_metal.h"
@@ -30,6 +31,60 @@ static __weak UITouch* g_primaryTouch = nil;
 static ImVec2 g_last_display(0, 0);
 static void drawMenu();
 
+// This diagnostic never changes the OS IDFV or authentication data.
+// Only a one-way digest of the local device identifier is retained.
+static const char* probeState(NSData* previous, NSData* current) {
+    if (!previous) return "FIRST";
+    if (previous.length != CC_SHA256_DIGEST_LENGTH) return "INVALID";
+    return [previous isEqualToData:current] ? "SAME" : "CHANGED";
+}
+
+static void probeSessionPersistence() {
+    static bool didRun = false;
+    if (didRun) return;
+
+    NSString* identifier = UIDevice.currentDevice.identifierForVendor.UUIDString;
+    NSData* input = [identifier dataUsingEncoding:NSUTF8StringEncoding];
+    if (!input.length) {
+        rro::logf("SESSION: IDFV unavailable; no state changed.\n");
+        return;
+    }
+    didRun = true;
+
+    unsigned char digest[CC_SHA256_DIGEST_LENGTH];
+    CC_SHA256(input.bytes, (CC_LONG)input.length, digest);
+    NSData* current = [NSData dataWithBytes:digest length:sizeof(digest)];
+
+    NSUserDefaults* defaults = NSUserDefaults.standardUserDefaults;
+    NSString* key = @"com.gauge.rroimgui.probe.idfv.v1";
+    NSData* previousPrefs = [defaults dataForKey:key];
+    const char* prefsState = probeState(previousPrefs, current);
+    [defaults setObject:current forKey:key];
+
+    NSFileManager* manager = NSFileManager.defaultManager;
+    NSURL* support = [[manager URLsForDirectory:NSApplicationSupportDirectory inDomains:NSUserDomainMask] firstObject];
+    NSURL* directory = [support URLByAppendingPathComponent:@"com.gauge.rroimgui.probe" isDirectory:YES];
+    NSURL* marker = [directory URLByAppendingPathComponent:@"idfv-v1.dat" isDirectory:NO];
+    NSError* error = nil;
+    const char* fileState = "UNAVAILABLE";
+    bool written = false;
+    if (directory && marker &&
+        [manager createDirectoryAtURL:directory withIntermediateDirectories:YES attributes:nil error:&error]) {
+        BOOL existed = [manager fileExistsAtPath:marker.path];
+        NSData* previousFile = existed ? [NSData dataWithContentsOfURL:marker options:0 error:&error] : nil;
+        fileState = existed && !previousFile ? "READ_ERROR" : probeState(previousFile, current);
+        // Keep the original marker on an unexpected read error.
+        if (!existed || previousFile) {
+            written = [current writeToURL:marker options:NSDataWritingAtomic error:&error];
+        }
+    }
+
+    rro::logf("SESSION: IDFV prefs=%s file=%s persisted=%s\n",
+              prefsState, fileState, written ? "YES" : "NO");
+    rro::logf("SESSION: diagnostic only; no account or identifier modifications.\n");
+}
+
+
 @interface RROImGuiPassthroughWindow : UIWindow
 @end
 @implementation RROImGuiPassthroughWindow
@@ -51,6 +106,7 @@ static void drawMenu();
 
 - (void)viewDidLoad {
     [super viewDidLoad];
+    probeSessionPersistence();
     self.view.backgroundColor = [UIColor clearColor];
     self.view.opaque = NO;
     self.menuButton = [UIButton buttonWithType:UIButtonTypeSystem];
