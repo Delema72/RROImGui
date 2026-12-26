@@ -13,6 +13,7 @@
 #include "imgui.h"
 #include "imgui_impl_metal.h"
 #include "tuning_lab.h"
+#include "tuning_lab_snapshot.h"
 #import "metadata_export.h"
 
 @interface RROImGuiViewController : UIViewController
@@ -408,6 +409,25 @@ static void drawMenu() {
             ImGui::ProgressBar(progress, ImVec2(-1, 0));
             ImGui::Text("Time %.2f s  |  Distance %.1f m", bench.seconds, bench.distance);
             ImGui::TextDisabled("Simulated results; pauses outside TUNE.");
+            static bool labSnapshotFailed = false;
+            if (ImGui::Button("Share Lab snapshot", ImVec2(-1, 0)) && !g_vc.presentedViewController) {
+                const auto snapshot = tune_lab::snapshot(bench);
+                NSURL* labFile = [[NSURL fileURLWithPath:NSTemporaryDirectory() isDirectory:YES]
+                    URLByAppendingPathComponent:@"TUNE_Lab_snapshot.tsv"];
+                NSData* bytes = [NSData dataWithBytes:snapshot.data() length:snapshot.size()];
+                labSnapshotFailed = ![bytes writeToURL:labFile atomically:YES];
+                if (!labSnapshotFailed) {
+                    UIActivityViewController* sheet = [[UIActivityViewController alloc]
+                        initWithActivityItems:@[labFile] applicationActivities:nil];
+                    if (sheet.popoverPresentationController) {
+                        sheet.popoverPresentationController.sourceView = g_vc.view;
+                        sheet.popoverPresentationController.sourceRect = CGRectMake(CGRectGetMidX(g_vc.view.bounds), CGRectGetMidY(g_vc.view.bounds), 1, 1);
+                    }
+                    [g_vc presentViewController:sheet animated:YES completion:nil];
+                }
+            }
+            if (labSnapshotFailed) ImGui::TextColored(pending, "Snapshot write failed");
+
             ImGui::EndTabItem();
         }
         if (ImGui::BeginTabItem("DUMP")) {
