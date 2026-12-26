@@ -33,6 +33,7 @@ struct CheatState {
 
 CheatState& state();
 bool        init();
+const char* garage_diagnostics();
 void        tick();      // вызывать из render loop 60 fps
 const char* last_log();
 void        logf(const char* fmt, ...);
