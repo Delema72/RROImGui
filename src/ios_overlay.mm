@@ -3,6 +3,8 @@
 #import <Metal/Metal.h>
 #import <QuartzCore/CADisplayLink.h>
 #import <QuartzCore/CAMetalLayer.h>
+#import <QuartzCore/CAGradientLayer.h>
+#include <cmath>
 #include <algorithm>
 #include <cfloat>
 #import <UIKit/UIKit.h>
@@ -24,6 +26,7 @@ static RROImGuiViewController* g_vc = nil;
 static UIWindow* g_window = nil;
 static ImGuiContext* g_context = nullptr;
 static bool g_menu_open = true;
+static float g_menu_alpha = 0.0f;
 static bool g_runtime_ready = false;
 static bool g_runtime_attempted = false;
 static CGRect g_menu_rect = CGRectNull;
@@ -102,6 +105,7 @@ static void probeSessionPersistence() {
 @implementation RROImGuiViewController {
     CAMetalLayer* _layer;
     MTLRenderPassDescriptor* _pass;
+    CAGradientLayer* _buttonGradient;
 }
 
 - (void)viewDidLoad {
@@ -112,11 +116,24 @@ static void probeSessionPersistence() {
     self.menuButton = [UIButton buttonWithType:UIButtonTypeSystem];
     [self.menuButton setTitle:@"HIDE" forState:UIControlStateNormal];
     [self.menuButton setTitleColor:UIColor.whiteColor forState:UIControlStateNormal];
-    self.menuButton.backgroundColor = [UIColor colorWithRed:0.11 green:0.08 blue:0.20 alpha:0.95];
-    self.menuButton.titleLabel.font = [UIFont monospacedSystemFontOfSize:15 weight:UIFontWeightSemibold];
-    self.menuButton.layer.cornerRadius = 14;
-    self.menuButton.layer.borderWidth = 1;
-    self.menuButton.layer.borderColor = [UIColor colorWithRed:0.68 green:0.47 blue:1.0 alpha:0.9].CGColor;
+    self.menuButton.backgroundColor = UIColor.clearColor;
+    self.menuButton.titleLabel.font = [UIFont systemFontOfSize:13 weight:UIFontWeightSemibold];
+    self.menuButton.layer.cornerRadius = 20;
+    self.menuButton.layer.borderWidth = 0.75;
+    self.menuButton.layer.borderColor = [UIColor colorWithRed:0.88 green:0.77 blue:1.0 alpha:0.65].CGColor;
+    self.menuButton.layer.shadowColor = [UIColor colorWithRed:0.52 green:0.28 blue:0.95 alpha:1].CGColor;
+    self.menuButton.layer.shadowOpacity = 0.38;
+    self.menuButton.layer.shadowRadius = 13;
+    self.menuButton.layer.shadowOffset = CGSizeMake(0, 4);
+    _buttonGradient = [CAGradientLayer layer];
+    _buttonGradient.colors = @[
+        (__bridge id)[UIColor colorWithRed:0.44 green:0.25 blue:0.77 alpha:0.94].CGColor,
+        (__bridge id)[UIColor colorWithRed:0.23 green:0.12 blue:0.43 alpha:0.94].CGColor
+    ];
+    _buttonGradient.startPoint = CGPointMake(0, 0);
+    _buttonGradient.endPoint = CGPointMake(1, 1);
+    _buttonGradient.cornerRadius = 20;
+    [self.menuButton.layer insertSublayer:_buttonGradient atIndex:0];
     self.menuButton.accessibilityLabel = @"RRO overlay menu";
     [self.menuButton addTarget:self action:@selector(toggleMenu) forControlEvents:UIControlEventTouchUpInside];
     [self.view addSubview:self.menuButton];
@@ -147,43 +164,47 @@ static void probeSessionPersistence() {
 
     ImGui::StyleColorsDark();
     ImGuiStyle& style = ImGui::GetStyle();
-    style.WindowRounding = 15.0f;
-    style.ChildRounding = 10.0f;
-    style.FrameRounding = 9.0f;
-    style.TabRounding = 8.0f;
-    style.GrabRounding = 6.0f;
-    style.ScrollbarRounding = 8.0f;
-    style.ScrollbarSize = 17.0f;
-    style.GrabMinSize = 20.0f;
+    // Anidelux-inspired translucent violet palette. Presentation only.
+    style.WindowRounding = 24.0f;
+    style.ChildRounding = 18.0f;
+    style.FrameRounding = 14.0f;
+    style.TabRounding = 12.0f;
+    style.GrabRounding = 12.0f;
+    style.ScrollbarRounding = 10.0f;
+    style.ScrollbarSize = 10.0f;
+    style.GrabMinSize = 24.0f;
     style.WindowBorderSize = 1.0f;
     style.FrameBorderSize = 0.0f;
-    style.WindowPadding = ImVec2(13, 12);
-    style.FramePadding = ImVec2(10, 7);
-    style.ItemSpacing = ImVec2(10, 9);
+    style.WindowPadding = ImVec2(16, 15);
+    style.FramePadding = ImVec2(12, 9);
+    style.ItemSpacing = ImVec2(10, 11);
     style.TouchExtraPadding = ImVec2(2, 2);
-    style.Colors[ImGuiCol_Text] = ImVec4(0.94f, 0.94f, 0.99f, 1);
-    style.Colors[ImGuiCol_TextDisabled] = ImVec4(0.53f, 0.55f, 0.64f, 1);
-    style.Colors[ImGuiCol_WindowBg] = ImVec4(0.055f, 0.058f, 0.09f, 0.98f);
-    style.Colors[ImGuiCol_ChildBg] = ImVec4(0.085f, 0.088f, 0.13f, 1);
-    style.Colors[ImGuiCol_Border] = ImVec4(0.32f, 0.25f, 0.5f, 0.7f);
-    style.Colors[ImGuiCol_TitleBg] = ImVec4(0.10f, 0.07f, 0.18f, 1);
-    style.Colors[ImGuiCol_TitleBgActive] = ImVec4(0.16f, 0.10f, 0.28f, 1);
-    style.Colors[ImGuiCol_FrameBg] = ImVec4(0.14f, 0.13f, 0.20f, 1);
-    style.Colors[ImGuiCol_FrameBgHovered] = ImVec4(0.25f, 0.19f, 0.40f, 1);
-    style.Colors[ImGuiCol_FrameBgActive] = ImVec4(0.34f, 0.24f, 0.56f, 1);
-    style.Colors[ImGuiCol_CheckMark] = ImVec4(0.72f, 0.55f, 1.0f, 1);
-    style.Colors[ImGuiCol_SliderGrab] = ImVec4(0.64f, 0.41f, 0.98f, 1);
-    style.Colors[ImGuiCol_SliderGrabActive] = ImVec4(0.84f, 0.70f, 1.0f, 1);
-    style.Colors[ImGuiCol_Button] = ImVec4(0.27f, 0.18f, 0.46f, 1);
-    style.Colors[ImGuiCol_ButtonHovered] = ImVec4(0.38f, 0.25f, 0.66f, 1);
-    style.Colors[ImGuiCol_ButtonActive] = ImVec4(0.48f, 0.32f, 0.82f, 1);
-    style.Colors[ImGuiCol_Header] = ImVec4(0.23f, 0.16f, 0.38f, 1);
-    style.Colors[ImGuiCol_HeaderHovered] = ImVec4(0.35f, 0.24f, 0.59f, 1);
-    style.Colors[ImGuiCol_HeaderActive] = ImVec4(0.44f, 0.30f, 0.72f, 1);
-    style.Colors[ImGuiCol_Tab] = ImVec4(0.12f, 0.11f, 0.20f, 1);
-    style.Colors[ImGuiCol_TabHovered] = ImVec4(0.35f, 0.23f, 0.60f, 1);
-    style.Colors[ImGuiCol_TabActive] = ImVec4(0.30f, 0.18f, 0.50f, 1);
-    style.Colors[ImGuiCol_Separator] = ImVec4(0.30f, 0.25f, 0.42f, 0.7f);
+    style.Colors[ImGuiCol_Text] = ImVec4(0.98f, 0.96f, 1.00f, 1);
+    style.Colors[ImGuiCol_TextDisabled] = ImVec4(0.71f, 0.67f, 0.80f, 1);
+    style.Colors[ImGuiCol_WindowBg] = ImVec4(0.09f, 0.07f, 0.16f, 0.92f);
+    style.Colors[ImGuiCol_ChildBg] = ImVec4(0.17f, 0.13f, 0.27f, 0.68f);
+    style.Colors[ImGuiCol_Border] = ImVec4(0.71f, 0.56f, 0.95f, 0.32f);
+    style.Colors[ImGuiCol_TitleBg] = ImVec4(0.19f, 0.13f, 0.32f, 0.95f);
+    style.Colors[ImGuiCol_TitleBgActive] = ImVec4(0.25f, 0.17f, 0.43f, 0.96f);
+    style.Colors[ImGuiCol_FrameBg] = ImVec4(0.24f, 0.18f, 0.37f, 0.84f);
+    style.Colors[ImGuiCol_FrameBgHovered] = ImVec4(0.36f, 0.24f, 0.55f, 0.96f);
+    style.Colors[ImGuiCol_FrameBgActive] = ImVec4(0.45f, 0.29f, 0.65f, 1);
+    style.Colors[ImGuiCol_CheckMark] = ImVec4(0.97f, 0.76f, 1.0f, 1);
+    style.Colors[ImGuiCol_SliderGrab] = ImVec4(0.77f, 0.57f, 1.0f, 1);
+    style.Colors[ImGuiCol_SliderGrabActive] = ImVec4(0.97f, 0.72f, 0.99f, 1);
+    style.Colors[ImGuiCol_Button] = ImVec4(0.39f, 0.25f, 0.65f, 0.92f);
+    style.Colors[ImGuiCol_ButtonHovered] = ImVec4(0.52f, 0.33f, 0.80f, 1);
+    style.Colors[ImGuiCol_ButtonActive] = ImVec4(0.64f, 0.41f, 0.89f, 1);
+    style.Colors[ImGuiCol_Header] = ImVec4(0.35f, 0.23f, 0.59f, 0.86f);
+    style.Colors[ImGuiCol_HeaderHovered] = ImVec4(0.48f, 0.31f, 0.75f, 1);
+    style.Colors[ImGuiCol_HeaderActive] = ImVec4(0.58f, 0.37f, 0.86f, 1);
+    style.Colors[ImGuiCol_Tab] = ImVec4(0.20f, 0.15f, 0.31f, 0.72f);
+    style.Colors[ImGuiCol_TabHovered] = ImVec4(0.51f, 0.32f, 0.76f, 1);
+    style.Colors[ImGuiCol_TabActive] = ImVec4(0.43f, 0.28f, 0.69f, 1);
+    style.Colors[ImGuiCol_Separator] = ImVec4(0.66f, 0.53f, 0.88f, 0.24f);
+    style.Colors[ImGuiCol_ScrollbarBg] = ImVec4(0.13f, 0.10f, 0.21f, 0.45f);
+    style.Colors[ImGuiCol_ScrollbarGrab] = ImVec4(0.60f, 0.46f, 0.81f, 0.68f);
+
 
     if (!ImGui_ImplMetal_Init(self.device)) {
         ImGui::DestroyContext(g_context); g_context = nullptr;
@@ -199,6 +220,7 @@ static void probeSessionPersistence() {
     CGRect bounds = self.view.bounds;
     UIEdgeInsets safe = self.view.safeAreaInsets;
     self.menuButton.frame = CGRectMake(MAX(safe.left + 12, CGRectGetWidth(bounds) - safe.right - 78), safe.top + 48, 64, 40);
+    _buttonGradient.frame = self.menuButton.bounds;
     _layer.frame = bounds;
     CGFloat scale = self.view.window.screen.scale ?: UIScreen.mainScreen.scale;
     _layer.contentsScale = scale;
@@ -207,6 +229,7 @@ static void probeSessionPersistence() {
 
 - (void)toggleMenu {
     g_menu_open = !g_menu_open;
+    if (!g_menu_open) g_menu_alpha = 0.0f;
     g_primaryTouch = nil;
     [self.menuButton setTitle:g_menu_open ? @"HIDE" : @"RRO" forState:UIControlStateNormal];
     if (!g_menu_open) { g_menu_rect = CGRectNull; }
@@ -252,8 +275,16 @@ static void probeSessionPersistence() {
             if (active || previouslyActive) rro::tick();
             previouslyActive = active;
         }
-        if (g_menu_open) drawMenu();
-        else g_menu_rect = CGRectNull;
+        if (g_menu_open) {
+            g_menu_alpha = std::min(1.0f, g_menu_alpha + io.DeltaTime * 6.0f);
+            const float eased = 1.0f - std::pow(1.0f - g_menu_alpha, 3.0f);
+            ImGui::PushStyleVar(ImGuiStyleVar_Alpha, eased);
+            drawMenu();
+            ImGui::PopStyleVar();
+        } else {
+            g_menu_alpha = 0.0f;
+            g_menu_rect = CGRectNull;
+        }
         NSString* title = g_menu_open ? @"HIDE" : @"RRO";
         if (![self.menuButton.currentTitle isEqualToString:title]) [self.menuButton setTitle:title forState:UIControlStateNormal];
 
@@ -290,7 +321,7 @@ static void drawMenu() {
         ImGui::SetNextWindowSize(ImVec2(width, height), ImGuiCond_FirstUseEver);
     }
     ImGui::SetNextWindowSizeConstraints(ImVec2(std::min(250.0f, width), std::min(180.0f, height)), ImVec2(width, height));
-    const bool contents = ImGui::Begin("RRO / CONTROL CENTER###RRO", &g_menu_open, ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoSavedSettings);
+    const bool contents = ImGui::Begin("RRO  /  AURA###RRO", &g_menu_open, ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoSavedSettings);
     ImVec2 pos = ImGui::GetWindowPos(), size = ImGui::GetWindowSize();
     g_menu_rect = g_menu_open ? CGRectMake(pos.x, pos.y, size.x, size.y) : CGRectNull;
     if (!contents) { ImGui::End(); return; }
@@ -307,7 +338,9 @@ static void drawMenu() {
             g_runtime_ready = rro::init();
         }
     }
+    ImGui::Spacing();
     ImGui::Separator();
+    ImGui::Spacing();
 
     if (ImGui::BeginTabBar("RROControls", ImGuiTabBarFlags_FittingPolicyScroll)) {
         if (ImGui::BeginTabItem("DRIVE")) {
