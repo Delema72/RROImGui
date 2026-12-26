@@ -89,15 +89,39 @@ int il2cpp_boot(const char* assembly_name) {
     return g_image ? 0 : -4;
 }
 
+static void* find_class_in_image(void* image, const char* name) {
+    if (!image || !name || !p_image_class_count || !p_image_class_at || !p_class_get_name)
+        return nullptr;
+    size_t count = p_image_class_count(image);
+    if (count > 1000000) return nullptr;
+    for (size_t i = 0; i < count; ++i) {
+        void* klass = p_image_class_at(image, i);
+        if (!klass) continue;
+        const char* class_name = p_class_get_name(klass);
+        if (class_name && strcmp(class_name, name) == 0) return klass;
+    }
+    return nullptr;
+}
+
 void* find_class_raw(const char* name) {
-    if (!name || !g_image || !p_image_class_count || !p_image_class_at || !p_class_get_name) return nullptr;
-    size_t cc = p_image_class_count(g_image);
-    if (cc > 1000000) return nullptr;
-    for (size_t i = 0; i < cc; i++) {
-        void* k = p_image_class_at(g_image, i);
-        if (!k) continue;
-        const char* cn = p_class_get_name(k);
-        if (cn && strcmp(cn, name) == 0) return k;
+    if (!name || !*name) return nullptr;
+    // Prefer the selected game assembly to avoid matching unrelated classes.
+    if (void* klass = find_class_in_image(g_image, name)) return klass;
+    // UnityEngine.Object and Component live outside Assembly-CSharp.
+    // Search other loaded images only for these runtime types.
+    if (strcmp(name, "Object") != 0 && strcmp(name, "Component") != 0)
+        return nullptr;
+    if (!g_domain || !p_get_assemblies || !p_asm_get_image || !p_image_get_name)
+        return nullptr;
+    size_t count = 0;
+    void** assemblies = p_get_assemblies(g_domain, &count);
+    if (!assemblies || count > 100000) return nullptr;
+    for (size_t i = 0; i < count; ++i) {
+        void* image = p_asm_get_image(assemblies[i]);
+        if (!image || image == g_image) continue;
+        const char* image_name = p_image_get_name(image);
+        if (!image_name || strncmp(image_name, "UnityEngine.", 12) != 0) continue;
+        if (void* klass = find_class_in_image(image, name)) return klass;
     }
     return nullptr;
 }
