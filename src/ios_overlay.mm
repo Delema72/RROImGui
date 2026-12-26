@@ -12,6 +12,7 @@
 
 #include "imgui.h"
 #include "imgui_impl_metal.h"
+#include "tuning_lab.h"
 
 @interface RROImGuiViewController : UIViewController
 @property (nonatomic, strong) CADisplayLink* displayLink;
@@ -366,31 +367,46 @@ static void drawMenu() {
             ImGui::EndTabItem();
         }
         if (ImGui::BeginTabItem("TUNE")) {
-            ImGui::TextColored(pending, "SIMULATION ONLY");
-            ImGui::TextWrapped("Tuning preview. No game-memory writes. Runtime layout is unverified.");
+            static tune_lab::Bench bench;
+            ImGui::TextColored(pending, "OFFLINE VEHICLE LAB");
+            ImGui::TextWrapped("Fictional 1100 kg vehicle. No game objects or account changes.");
             s.pump.enabled = false;
-            ImGui::Checkbox("Link levels", &s.pump.combine_levels);
+            ImGui::BeginDisabled(bench.running());
+            ImGui::Checkbox("Link levels", &bench.levels.linked);
             ImGui::SetNextItemWidth(-FLT_MIN);
-            ImGui::SliderInt(s.pump.combine_levels ? "##Combined" : "##Engine", &s.pump.level_engine, 1, 100, s.pump.combine_levels ? "Level %d" : "Engine %d");
-            if (!s.pump.combine_levels) {
+            ImGui::SliderInt("##LabEngine", &bench.levels.engine, 1, 100,
+                             bench.levels.linked ? "All levels %d" : "Engine %d");
+            if (!bench.levels.linked) {
                 ImGui::SetNextItemWidth(-FLT_MIN);
-                ImGui::SliderInt("##Brake", &s.pump.level_brake, 1, 100, "Brake %d");
+                ImGui::SliderInt("##LabBrake", &bench.levels.brake, 1, 100, "Brake %d");
                 ImGui::SetNextItemWidth(-FLT_MIN);
-                ImGui::SliderInt("##Handle", &s.pump.level_handle, 1, 100, "Handling %d");
+                ImGui::SliderInt("##LabHandling", &bench.levels.handling, 1, 100, "Handling %d");
             }
-
-            // Preview the supplied formulas on synthetic values, not live game objects.
-            const int eng = std::clamp(s.pump.level_engine, 1, 100);
-            const int brk = std::clamp(s.pump.combine_levels ? eng : s.pump.level_brake, 1, 100);
-            const int hdl = std::clamp(s.pump.combine_levels ? eng : s.pump.level_handle, 1, 100);
-            const float power = eng <= 20 ? 1.0f + eng * 0.01f : 1.20f + (eng - 20) / 80.0f * 5.00f;
-            const float brake = brk <= 20 ? 1.0f + brk * 0.01f : 1.20f + (brk - 20) / 80.0f * 4.05f;
-            const float grip = hdl <= 20 ? 1.0f + hdl * 0.01f : 1.20f + (hdl - 20) / 80.0f * 1.60f;
+            ImGui::Checkbox("Always Turbo (lab)", &bench.levels.turbo);
+            if (ImGui::Button("Full level 100", ImVec2(-1, 0))) bench.levels.full();
+            const auto stats = tune_lab::model(bench.levels);
+            ImGui::Text("Power %.0f kW  |  Grip %.2f g", stats.powerKW, stats.gripG);
+            ImGui::Text("Braking %.2f g", stats.brakeG);
+            if (ImGui::Button("0-100 test")) bench.start(false);
+            ImGui::SameLine();
+            if (ImGui::Button("Brake test")) bench.start(true);
+            ImGui::EndDisabled();
+            ImGui::SameLine();
+            if (ImGui::Button("Reset##Lab")) bench.reset();
+            bench.advance(ImGui::GetIO().DeltaTime);
             ImGui::Separator();
-            ImGui::Text("Model power: %.2fx", power);
-            ImGui::Text("Model braking: %.2fx", brake);
-            ImGui::Text("Model lateral grip: %.2fx", grip);
-            ImGui::TextDisabled("Values are simulated, not measured.");
+            const char* status = "Ready";
+            if (bench.running()) status = bench.brakingTest ? "Braking" : "Accelerating";
+            else if (bench.phase == tune_lab::Phase::Complete) status = "Complete";
+            else if (bench.phase == tune_lab::Phase::Timeout) status = "Timeout";
+            ImGui::TextColored(connected, "%s", status);
+            ImGui::Text("Speed %.1f km/h", bench.speed * 3.6);
+            const float progress = static_cast<float>(std::clamp(
+                bench.brakingTest ? 1.0 - bench.speed / tune_lab::target : bench.speed / tune_lab::target,
+                0.0, 1.0));
+            ImGui::ProgressBar(progress, ImVec2(-1, 0));
+            ImGui::Text("Time %.2f s  |  Distance %.1f m", bench.seconds, bench.distance);
+            ImGui::TextDisabled("Simulated results; pauses outside TUNE.");
             ImGui::EndTabItem();
         }
         if (ImGui::BeginTabItem("LOG")) {
