@@ -45,12 +45,6 @@ void logf(const char* fmt, ...) {
 
 const char* last_log() { return g_log_buf; }
 
-// --- pointer validation ---
-static inline bool valid_ptr(void* p) {
-    uintptr_t u = (uintptr_t)p;
-    return u > 0x10000 && u < 0x7FFFFFFFFFFFULL;
-}
-
 // --- resolved classes/offsets ---
 static void* g_car_select_class = nullptr;
 static void* g_belaz_class      = nullptr;
