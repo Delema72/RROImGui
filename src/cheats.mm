@@ -21,25 +21,30 @@ CheatState& state() { return g_state; }
 void logf(const char* fmt, ...) {
     pthread_mutex_lock(&g_log_mu);
     char tmp[1024];
-    va_list ap; va_start(ap, fmt);
+    va_list ap;
+    va_start(ap, fmt);
     int n = vsnprintf(tmp, sizeof(tmp), fmt, ap);
     va_end(ap);
     if (n > 0) {
-        if (g_log_len + n >= (int)sizeof(g_log_buf)) {
-            memmove(g_log_buf, g_log_buf + (g_log_len - 12000), 12000);
-            g_log_len = 12000;
+        size_t len = strnlen(tmp, sizeof(tmp));
+        const size_t capacity = sizeof(g_log_buf) - 1;
+        if (len > capacity) len = capacity;
+        if ((size_t)g_log_len + len > capacity) {
+            size_t drop = (size_t)g_log_len + len - capacity;
+            memmove(g_log_buf, g_log_buf + drop, (size_t)g_log_len - drop);
+            g_log_len -= (int)drop;
         }
-        memcpy(g_log_buf + g_log_len, tmp, n);
-        g_log_len += n;
+        memcpy(g_log_buf + g_log_len, tmp, len);
+        g_log_len += (int)len;
         g_log_buf[g_log_len] = 0;
+        if (!g_log_path[0]) {
+            NSArray* dirs = NSSearchPathForDirectoriesInDomains(NSDocumentDirectory, NSUserDomainMask, YES);
+            NSString* doc = dirs.count ? dirs[0] : @"/tmp";
+            snprintf(g_log_path, sizeof(g_log_path), "%s/rroimgui_log.txt", doc.UTF8String);
+        }
+        if (!g_log_file) g_log_file = fopen(g_log_path, "a");
+        if (g_log_file) { fwrite(tmp, 1, len, g_log_file); fflush(g_log_file); }
     }
-    if (!g_log_path[0]) {
-        NSArray* dirs = NSSearchPathForDirectoriesInDomains(NSDocumentDirectory, NSUserDomainMask, YES);
-        NSString* doc = dirs.count ? dirs[0] : @"/tmp";
-        snprintf(g_log_path, sizeof(g_log_path), "%s/rroimgui_log.txt", doc.UTF8String);
-    }
-    if (!g_log_file) g_log_file = fopen(g_log_path, "w");
-    if (g_log_file) { fputs(g_log_buf, g_log_file); fflush(g_log_file); }
     pthread_mutex_unlock(&g_log_mu);
 }
 
@@ -162,7 +167,7 @@ static void belaz_tick() {
         if (g_off_b_brake  > 0) g_b_orig_brake  = *(float*)(p + g_off_b_brake);
         if (g_off_b_damp   > 0) g_b_orig_damp   = *(float*)(p + g_off_b_damp);
         if (g_off_b_angle  > 0) g_b_orig_angle  = *(float*)(p + g_off_b_angle);
-        g_b_captured = true;
+        g_b_captured = g_off_b_torque > 0 || g_off_b_brake > 0 || g_off_b_damp > 0 || g_off_b_angle > 0;
         logf("belaz captured torque=%.3f brake=%.3f damp=%.3f angle=%.3f\n",
              g_b_orig_torque, g_b_orig_brake, g_b_orig_damp, g_b_orig_angle);
     }
@@ -173,9 +178,9 @@ static void belaz_tick() {
         *(float*)(p + g_off_b_brake)  = g_b_orig_brake  * (g_state.brake_enabled ? g_state.brake_mult : 1.0f);
     if (g_off_b_damp > 0)
         *(float*)(p + g_off_b_damp)   = g_b_orig_damp   * (g_state.steer_enabled ? g_state.steer_damp : 1.0f);
-    if (g_off_b_angle > 0 && g_state.steer_enabled) {
+    if (g_off_b_angle > 0) {
         float d = g_state.steer_damp < 0.1f ? 0.1f : g_state.steer_damp;
-        *(float*)(p + g_off_b_angle) = g_b_orig_angle / d;
+        *(float*)(p + g_off_b_angle) = g_state.steer_enabled ? g_b_orig_angle / d : g_b_orig_angle;
     }
     if (g_off_b_thr > 0 && g_state.throttle_enabled)
         *(float*)(p + g_off_b_thr) = g_state.auto_throttle;
