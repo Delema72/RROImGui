@@ -365,7 +365,10 @@ static void drawMenu() {
             ImGui::BeginDisabled();
             ImGui::Checkbox("All cars owned", &s.all_cars_owned);
             ImGui::EndDisabled();
-            ImGui::TextWrapped("Temporarily unavailable: unverified layout.");
+            ImGui::TextWrapped("Ownership override unavailable: unverified layout.");
+            ImGui::Separator();
+            ImGui::TextWrapped("Garage diagnostics (read-only):");
+            ImGui::TextWrapped("%s", rro::garage_diagnostics());
             ImGui::EndDisabled();
             ImGui::EndTabItem();
         }
