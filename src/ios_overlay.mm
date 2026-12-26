@@ -13,6 +13,7 @@
 #include "imgui.h"
 #include "imgui_impl_metal.h"
 #include "tuning_lab.h"
+#include "offline_pump.h"
 #include "tuning_lab_snapshot.h"
 #import "metadata_export.h"
 
@@ -271,8 +272,8 @@ static void probeSessionPersistence() {
         // No game-memory work occurs during overlay startup or while all controls are off.
         if (g_runtime_ready) {
             rro::CheatState& s = rro::state();
-            // Unverified tuning stays simulation-only until its runtime layout is validated.
-            s.pump.enabled = false;
+            // Independent, fail-closed offline tuning path.
+            offline_pump::tick(s.pump);
             bool active = s.speed_enabled || s.brake_enabled || s.steer_enabled || s.throttle_enabled || s.no_handbrake || s.free_purchase;
             static bool previouslyActive = false;
             if (active || previouslyActive) rro::tick();
@@ -369,10 +370,29 @@ static void drawMenu() {
             ImGui::EndTabItem();
         }
         if (ImGui::BeginTabItem("TUNE")) {
+            ImGui::TextColored(connected, "OFFLINE VEHICLE TUNING");
+            ImGui::TextWrapped("Requires actual offline mode and no internet. Never changes network state or account progression.");
+            ImGui::BeginDisabled(!g_runtime_ready);
+            ImGui::Checkbox("Enable offline tuning", &s.pump.enabled);
+            ImGui::Checkbox("Link engine / brakes / handling", &s.pump.combine_levels);
+            ImGui::SetNextItemWidth(-FLT_MIN);
+            ImGui::SliderInt("##PumpEngine", &s.pump.level_engine, 1, 100,
+                s.pump.combine_levels ? "All %d" : "Engine %d");
+            if (!s.pump.combine_levels) {
+                ImGui::SetNextItemWidth(-FLT_MIN);
+                ImGui::SliderInt("##PumpBrake", &s.pump.level_brake, 1, 100, "Brake %d");
+                ImGui::SetNextItemWidth(-FLT_MIN);
+                ImGui::SliderInt("##PumpHandling", &s.pump.level_handle, 1, 100, "Handling %d");
+            }
+            if (ImGui::Button("Full level 100##OfflinePump", ImVec2(-1, 0))) {
+                s.pump.level_engine = s.pump.level_brake = s.pump.level_handle = 100;
+            }
+            ImGui::EndDisabled();
+            ImGui::TextWrapped("%s", offline_pump::status());
+            ImGui::Separator();
             static tune_lab::Bench bench;
             ImGui::TextColored(pending, "OFFLINE VEHICLE LAB");
             ImGui::TextWrapped("Fictional 1100 kg vehicle. No game objects or account changes.");
-            s.pump.enabled = false;
             ImGui::BeginDisabled(bench.running());
             ImGui::Checkbox("Link levels", &bench.levels.linked);
             ImGui::SetNextItemWidth(-FLT_MIN);
@@ -556,3 +576,4 @@ __attribute__((constructor)) static void RROOverlayBootstrap(void) {
         ImGuiOverlay_Show();
     });
 }
+

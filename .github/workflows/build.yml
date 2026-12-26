@@ -29,6 +29,16 @@ jobs:
       - name: Fetch ImGui
         run: bash scripts/fetch_imgui.sh
 
+      - name: Run offline tuning unit tests
+        run: |
+          c++ -std=c++17 -Wall -Wextra -Werror tests/offline_pump_model.cpp -o /tmp/offline_pump_model
+          /tmp/offline_pump_model
+          c++ -x c++ -std=c++17 -Wall -Wextra -Werror -fsyntax-only src/offline_pump.mm
+          c++ -std=c++17 tests/tuning_lab.cpp -o /tmp/tuning_lab
+          /tmp/tuning_lab
+          c++ -std=c++17 tests/tuning_lab_snapshot.cpp -o /tmp/tuning_lab_snapshot
+          /tmp/tuning_lab_snapshot
+
       - name: Build
         run: make package FINALPACKAGE=1
 
@@ -48,3 +58,4 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           files: out/*
+
