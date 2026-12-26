@@ -142,6 +142,20 @@ bool init() {
     return true;
 }
 
+const char* garage_diagnostics() {
+    static char status[256];
+    if (!g_car_select_class) {
+        snprintf(status, sizeof(status), "CarSelect: not resolved (runtime or class unavailable)");
+    } else {
+        snprintf(status, sizeof(status),
+                 "CarSelect: found | carObscured: %s | carPrice: %s | carProgress: %s",
+                 g_off_car_obscured >= 0 ? "found" : "missing",
+                 g_off_car_price >= 0 ? "found" : "missing",
+                 g_off_car_prog >= 0 ? "found" : "missing");
+    }
+    return status;
+}
+
 // --- tick helpers ---
 static void push_car_select() {
     // Ownership write path is disabled: its array layout is unverified.
