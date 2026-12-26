@@ -13,6 +13,7 @@
 #include "imgui.h"
 #include "imgui_impl_metal.h"
 #include "tuning_lab.h"
+#import "metadata_export.h"
 
 @interface RROImGuiViewController : UIViewController
 @property (nonatomic, strong) CADisplayLink* displayLink;
@@ -407,6 +408,24 @@ static void drawMenu() {
             ImGui::ProgressBar(progress, ImVec2(-1, 0));
             ImGui::Text("Time %.2f s  |  Distance %.1f m", bench.seconds, bench.distance);
             ImGui::TextDisabled("Simulated results; pauses outside TUNE.");
+            ImGui::EndTabItem();
+        }
+        if (ImGui::BeginTabItem("DUMP")) {
+            ImGui::TextColored(connected, "METADATA EXPORT");
+            ImGui::TextWrapped("Loaded assemblies, classes, field types and method signatures. No memory contents, native code, credentials or account state.");
+            ImGui::TextWrapped("%s", RROMetadataExportStatus());
+            if (ImGui::Button("Export metadata", ImVec2(-1, 0))) RROMetadataExportStart();
+            NSURL* url = RROMetadataExportURL();
+            ImGui::BeginDisabled(url == nil);
+            if (ImGui::Button("Share TSV", ImVec2(-1, 0)) && url && !g_vc.presentedViewController) {
+                UIActivityViewController* sheet = [[UIActivityViewController alloc] initWithActivityItems:@[url] applicationActivities:nil];
+                if (sheet.popoverPresentationController) {
+                    sheet.popoverPresentationController.sourceView = g_vc.view;
+                    sheet.popoverPresentationController.sourceRect = CGRectMake(CGRectGetMidX(g_vc.view.bounds), CGRectGetMidY(g_vc.view.bounds), 1, 1);
+                }
+                [g_vc presentViewController:sheet animated:YES completion:nil];
+            }
+            ImGui::EndDisabled();
             ImGui::EndTabItem();
         }
         if (ImGui::BeginTabItem("LOG")) {
